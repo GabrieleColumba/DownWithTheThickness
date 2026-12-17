@@ -415,7 +415,7 @@ def plot_Fv_compare( df, v_obs, k_sim, rdata='sim', Tavg=122, run_name='', anali
 	
 
 def thick_sim_inspo( df, k_sim, Tavg, v_obs, run_name):
-	'''directly from Tungs_truth.dat'''
+	'''directly from simulation_truths.dat'''
 	F_thick_sim = [ thick_flux( v_obs, dist, r_max=df.R_disk.iloc[i] *au_to_rad, l_star=df.L_acc.iloc[i] + df.L_int.iloc[i]) for i in range( len(df.R_disk)) ]
 	thin_flux_sim = df.M_disk/100 * const.M_sun.cgs.value * k_sim * planck_bbody( v_obs, T=Tavg) / dist.cgs.value**2  *1e23	
 	
@@ -818,7 +818,7 @@ def produce_truths_df():
 
 	dfT = pd.DataFrame( np.array([Msim, Mcyl, Menv, Rsim, Lint, Lacc, dTemp1, dTemp2, multip, Mstar, age, angs_x, angs_y, angs_z]).T, 
 		columns=['M_disk', 'M_cyl', 'M_env', 'R_disk', 'L_int', 'L_acc', 'Tmid_disk', 'Tmavg_disk', 'multiplicity', 'M_star', 'age', 'i_yz', 'i_xz', 'i_xy'], index=ids)
-	dfT.to_csv( 'Tungs_truths.dat', sep='\t')		# saving it to file for reuse
+	dfT.to_csv( 'simulation_truths.dat', sep='\t')		# saving it to file for reuse
 
 
 def OLD_produce_truths_df():
@@ -854,14 +854,14 @@ def OLD_produce_truths_df():
 
 	dfT = pd.DataFrame( np.array([masses, radii, L_int, L_acc, dtemp]).T, 
 					columns=['M_disk', 'R_disk', 'L_int', 'L_acc', 'T_disk'], index=tungslist+1)
-	dfT.to_csv( 'Tungs_truths.dat', sep='\t')		# saving it to file for reuse
+	dfT.to_csv( 'simulation_truths.dat', sep='\t')		# saving it to file for reuse
 
 
 def print_truths_table( IDs=prettylist):
 	'''
 	Produce table with truth values for paper, latex format.
 	'''
-	path = "/Users/gcolumba/PostDoc_Mac/PostProc/Scripts/DownWithTheThickness/Tungs_truths.dat"
+	path = "/Users/gcolumba/PostDoc_Mac/PostProc/Scripts/DownWithTheThickness/simulation_truths.dat"
 	df = pd.read_csv( path, sep="\t", index_col=0).loc[IDs]
 
 	def fold(i):
