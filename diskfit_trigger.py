@@ -1,13 +1,12 @@
 # # # Full pipeline CLI trigger, to perform mock obs + galario & MCMC fitting. 
 
-import os, argparse
-import local_variables as loc		# file with the local path pointers and cpu settings
+import os, argparse, subprocess
+import data.local_variables as loc		# file with the local path pointers and cpu settings
 import visibfit_functions as vf
 from mockobs import perform_mock_obs
 from mcmc_regress import regress_mcmc
 from diskplots import bestfit_plots, triplot
-
-# Tung_nofit = [29, 43, 63, 72, 75, 82, 83]		# targets excluded by Tung+24 study (because multiples ?)	
+	
 NOfit_list = [29, 52, 63, 70, 75]
 cc_dict = { 8.9e-4: 1, 3e-3: 4, 7e-3: 6 }			# compact configuration for each wavelength, env-oriented
 
@@ -48,6 +47,7 @@ if __name__=='__main__':
 	args = vars( parser.parse_args() )
 
 	meta = vf.RunParams( **args, local=loc, cc_dict=cc_dict )		# manage the run parameters
+
 	
 	if args['diskname'] == 'all':				# run all targets sequentially
 		for fname in meta.disklist:
@@ -62,7 +62,7 @@ if __name__=='__main__':
 			fname = meta.disklist[ idx ]
 			diskname = os.path.basename( fname ).replace( f'_{args["wle_um"]}um', '').replace('.fits','')
 		except:
-			diskname = args['diskname']			# if it's actually like "diskNN_xx"
+			diskname = args['diskname']			# if it's like "diskNN_xx"
 			fname = meta.datadir + diskname + f'_{args["wle_um"]}um.fits'
 
 		meta.set_target( diskname=diskname, fitspath=fname )		# update the diskname and fitspath (skymodel) in the metadata
@@ -70,8 +70,7 @@ if __name__=='__main__':
 
 
 
-	# 		# if args['compconf']:
-	# 		# 	print('\nCleaning up the various intermediate files !\n')
-	# 			# os.system('rm -rf *concat*')		# required to replot
-	# 			# os.system( f'rm -rf *.last {diskname}.alma*' )
-	# 			# os.system( f'rm -rvf bestmod xsrc_sub  *.last {diskname}.alma*' )
+		# if meta.compact_conf:			# some cleanup, but might regret later...
+		# 	print('\nCleaning up the various intermediate files !\n')
+		# 	subprocess.call('rm -rf *concat*', shell=True)						# required to replot
+		# 	subprocess.call( f'rm -rvf bestmod xsrc_sub  *.last {diskname}.alma*', shell=True )

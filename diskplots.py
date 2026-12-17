@@ -14,7 +14,7 @@ from galario import deg, arcsec
 # mpl.use('agg')		# quick fix required to import uvplot ...
 import uvplot as uvp
 from run_params import RunParams
-import local_variables as loc		# file with the local path pointers and cpu settings
+import data.local_variables as loc		# file with the local path pointers and cpu settings
 import visibfit_functions as vf
 from mockobs import analytic_sensitivity, do_simanalyze
 

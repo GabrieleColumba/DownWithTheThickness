@@ -6,7 +6,7 @@ Feel free to contact me for any inquiries!
 
 
 
-## Pipeline overview
+## Code functionalities
 
 1. **Mock observation** (`mockobs.py`): simulate an observation of the sky model with CASA (`simobserve`/`simanalyze`) for the chosen band, exposure time and ALMA configuration.
 2. **Visibilities MCMC regression** (`mcmc_regress.py`, `visibfit_functions.py`, GALARIO, emcee): sample the disk parameters in the visibility space to find the best-fit parameters.
@@ -23,7 +23,7 @@ Example for running the full pipeline for one target from the command line:
 python diskfit_trigger.py  disk17_xy 3000 -Texp 3600 -config 11.7 -nsteps 5000
 ```
 
-This runs the mock observation, the MCMC fit and the best-fit plots for `disk17_xy` at 3000 µm (3 mm). The 3600s exposure, the 11.7 configuration and 5000 MCMC steps are set explicitly here; they match the defaults.
+This runs the mock observation, the MCMC fit and produces the best-fit plots for `disk17_xy` at 3000 µm (3 mm). The 3600s exposure, the 11.7 configuration and 5000 MCMC steps are set explicitly here; they match the defaults.
 
 **Positional arguments**
 
@@ -65,10 +65,11 @@ data_prefix =    '/Users/gcolumba/PostDoc_Mac/PostProc/simulations/'        # di
 savedir_prefix = '/Users/gcolumba/PostDoc_Mac/PostProc/testruns/'           # local
 ptgfile = '/Users/gcolumba/PostDoc_Mac/PostProc/Scripts/DownWithTheThickness/pointing_single1x.ptg.txt'
 truth_path = '/Users/gcolumba/PostDoc_Mac/PostProc/Scripts/DownWithTheThickness/simulation_truths.dat'
-Ncpu = None 	# should detect automatically
 
+Ncpu = None 	    # should detect automatically
 progbar = True      # progress bar 
 Nwalkers = 60		# mcmc walkers number
+thin_f = 1			# thinning factor for the MCMC chains
 fig_ext = '.png'
 ```
 

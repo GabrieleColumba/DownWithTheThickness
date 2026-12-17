@@ -2,7 +2,7 @@
 
 import numpy as np
 import emcee
-import local_variables as loc		# file with the local path pointers and cpu settings
+import data.local_variables as loc		# file with the local path pointers and cpu settings
 import visibfit_functions as vf
 
 
