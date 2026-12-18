@@ -11,18 +11,20 @@ import pandas as pd
 # import scipy.integrate as si
 import astropy.units as u
 from astropy import constants as const
-# import emcee, corner
 from scipy.optimize import curve_fit
 from skimage.segmentation import clear_border
 from skimage.measure import label, regionprops, regionprops_table
 from skimage.morphology import closing, footprints
-from local_variables import *
+import data.local_variables as loc
 from visibfit_functions import crop_image
+from run_params import RunParams
+from diskfit_trigger import CC_dict
 plt.rcParams.update({ 'font.size':9, 'legend.fontsize':8, 'errorbar.capsize':2, 'scatter.edgecolors':'None', 'figure.dpi':200})
 
 tungslist = np.array([17, 20, 30, 42, 50, 52, 53, 57, 65, 67, 70, 78, 79]) 		# disk numbers fitted in Tung+24, wb 43 ?? not shown
 OKlist =    np.array([17, 20, 30, 42, 50, 53, 57, 65, 67, 72, 79, 82, 83, 43]) 	# (70, 78, 29, 52 no bc binary, , 63 75 no bc no info in truths)
-prettylist =np.array([17, 20, 30, 42, 50, 53, 57, 65, 67, 72, 79, 83])			# 43 misterious and thick, 82 bahh
+prettylist =np.array([17, 20, 30, 42, 50, 53, 57, 65, 67, 72, 79, 83])
+LISTS = { 'pretty': prettylist, 'OK': OKlist, 'Tungs': tungslist } 
 # pixscale = 9.92063492063492e-6      	# deg
 # sr_to_pix = np.deg2rad( pixscale )**2   # convert Jy/sr to Jy/pix
 dist = 140 *u.pc  # parsec	[1pc = 206265 au]
@@ -336,7 +338,7 @@ def scatter_with_errors( ax, x, y, x_lo=None, x_up=None, y_lo=None, y_up=None,
 	return # markerline
 
 
-def ratio_histogram( var1, var2, run_name, savedir, analistdir, histcolor='tab:green', bins='doane', xlims=None, y_max=0, Tlab='', logratio=False, figsz=3.3, Ax=None):
+def ratio_histogram( var1, var2, run_name, analistdir, histcolor='tab:green', bins='doane', xlims=None, y_max=0, Tlab='', logratio=False, figsz=3.3, Ax=None):
 	'''
 	Plot a histogram of the ratio between var1/var2 and write the mean and std of the distribution.
 	'''
@@ -383,7 +385,7 @@ def ratio_histogram( var1, var2, run_name, savedir, analistdir, histcolor='tab:g
 	
 	if Ax==None:
 		ax.set( title=shortle)
-		[ fig.savefig( savedir + f'Figures_{fig_ext.strip(".")}/' + analistdir + ptitle.replace(' ', '_') + binflag + fig_ext , bbox_inches='tight') for fig_ext in ('.png', '.pdf') ]
+		[ fig.savefig( analistdir + f'Figures_{fig_ext.strip(".")}/' + ptitle.replace(' ', '_') + binflag + fig_ext , bbox_inches='tight') for fig_ext in ('.png', '.pdf') ]
 		plt.close()
 	else: return hymax
 
@@ -396,7 +398,7 @@ def plot_Fv_compare( df, v_obs, k_sim, rdata='sim', Tavg=122, run_name='', anali
 	#  							T= disk_avg_T(df.L_tot, r=df.R_sim) ) / dist.cgs.value**2  *1e23		# [Jy] 
 	Rdata = df.R_obs if rdata=='obs' else df.R_sim		# use either just for plotting purposes
 
-	ptitle = 'Flux thickness' + run_name
+	ptitle = 'Flux thickness' + run_name.replace(' ', '_') 
 	fig, ax = plt.subplots( figsize=(6,4), tight_layout=True)
 	# ax.scatter( x=df.R_obs, y=df.F_thick, marker='s', c='k', label='Thick flux', alpha=0.8 )	# thick fluxes
 	# ax.scatter( x=df.R_sim, y=thin_flux_sim2, marker='v', c='r', label='Thin flux from Msim (T(r)=Tung+24)', alpha=0.6, zorder=4 )
@@ -419,7 +421,7 @@ def thick_sim_inspo( df, k_sim, Tavg, v_obs, run_name):
 	F_thick_sim = [ thick_flux( v_obs, dist, r_max=df.R_disk.iloc[i] *au_to_rad, l_star=df.L_acc.iloc[i] + df.L_int.iloc[i]) for i in range( len(df.R_disk)) ]
 	thin_flux_sim = df.M_disk/100 * const.M_sun.cgs.value * k_sim * planck_bbody( v_obs, T=Tavg) / dist.cgs.value**2  *1e23	
 	
-	ptitle = 'Simulation thin vs thick spread' + run_name[0:3]
+	ptitle = 'Simulation thin vs thick spread' + run_name[1:4]
 	fig, ax = plt.subplots( figsize=(7,4), tight_layout=True)
 	ax.scatter( x=df.R_disk, y= F_thick_sim, marker='s', c='k', label='Thick flux from Rsim', alpha=0.7)
 	ax.scatter( x=df.R_disk, y= thin_flux_sim, marker='v', c='r', label=f'Thin flux from Msim (T={Tavg :1.0f} K)', alpha=0.7)
@@ -466,7 +468,7 @@ def plot_mass_env( df, run_name, analistdir ):
 	plt.close()
 
 
-def plot_mass_compare( df, run_name, Tavg, simple_M, savedir, analistdir, errors=True, logratio=True, Ax=None, fs=(3,3.1)):
+def plot_mass_compare( df, meta: RunParams, Tavg, simple_M, errors=True, logratio=True, Ax=None, fs=(3,3.1)):
 	'''
 	Compared retrieved mass from obs to simul mass of disks with either simple approx or with annular computation. 
 	'''
@@ -478,7 +480,7 @@ def plot_mass_compare( df, run_name, Tavg, simple_M, savedir, analistdir, errors
 	qs = np.nanquantile( M_ratio, [0.16, 0.5, 0.84] )
 	T_label = f'T={Tavg :1.0f}K' if simple_M else 'T=T(r)'
 
-	ptitle = 'Disk mass comparison' + run_name
+	ptitle = 'Disk mass comparison' + meta.run_name
 	shortle = 'Disc mass'  # run_name[1:4] + 
 	if Ax == None:
 		fig, ax = plt.subplots( figsize=fs, tight_layout=True)
@@ -493,7 +495,7 @@ def plot_mass_compare( df, run_name, Tavg, simple_M, savedir, analistdir, errors
 		ha='left', va='center', transform=ax.transAxes, color='gray', alpha=1.)
 	ax.text( x=0.01, y=0.76, s= f'16%-84% accuracy: \n{qs[0] :1.1f}x - {qs[2] :1.1f}x',
 		ha='left', va='center', transform=ax.transAxes, fontsize='small', color='gray', alpha=0.8)
-	ax.text( x=0.5, y=0.93, s=run_name[1:4], ha='center', va='center', transform=ax.transAxes, 
+	ax.text( x=0.5, y=0.93, s=meta.run_name[1:4], ha='center', va='center', transform=ax.transAxes, 
 		 color='k', fontweight='bold', bbox=dict(boxstyle='round', fc="w", ec="k"))
 	axlims = [ 2e-5, 3e-2]
 	ax.set( xlabel= r'$ M_\mathrm{sim} $ [M$_{\odot}$]', ylabel=r'$ M_\mathrm{obs} $ [M$_{\odot}$]', xlim=axlims, ylim=axlims, aspect='equal' )
@@ -501,13 +503,13 @@ def plot_mass_compare( df, run_name, Tavg, simple_M, savedir, analistdir, errors
 	if Ax==None: 
 		ax.set( xscale='log', yscale='log') ; ax.set_title( shortle, fontsize='medium')
 		#plt.show()
-		[ fig.savefig( savedir + f'Figures_{fig_ext.strip(".")}/' + analistdir + (ptitle +'_'+ T_label[2:]).replace(' ', '_') + fig_ext , bbox_inches='tight') for fig_ext in ('.png', '.pdf') ]
+		[ fig.savefig( meta.analistdir + f'Figures_{fig_ext.strip(".")}/' + (ptitle +'_'+ T_label[2:]).replace(' ', '_') + fig_ext , bbox_inches='tight') for fig_ext in ('.png', '.pdf') ]
 		plt.close()
 		if not simple_M: 
 			histlims = [-2.11, 1.] if logratio else [0, 2.9]		# for fixed-x comparison
-			ratio_histogram( df.M_obs, df.M_sim/100, run_name, savedir, analistdir, histcolor='tab:red', bins=8, xlims=histlims, logratio=logratio)	# fixed
-			# ratio_histogram( df.M_obs, df.M_sim/100, run_name, savedir, analistdir, histcolor='tab:red', bins='doane', logratio=logratio)
-			ratio_histogram( df.M_sim/100, df.M_obs, run_name, savedir, analistdir, histcolor='tab:red', bins='auto', logratio=logratio)		# swapped ratio
+			ratio_histogram( df.M_obs, df.M_sim/100, meta.run_name, meta.analistdir, histcolor='tab:red', bins=8, xlims=histlims, logratio=logratio)	# fixed
+			# ratio_histogram( df.M_obs, df.M_sim/100, meta.run_name, meta.analistdir, histcolor='tab:red', bins='doane', logratio=logratio)
+			ratio_histogram( df.M_sim/100, df.M_obs, meta.run_name, meta.analistdir, histcolor='tab:red', bins='auto', logratio=logratio)		# swapped ratio
 	else:
 		return None
 
@@ -556,7 +558,7 @@ def plot_radius_compare( df, res_limit, run_name, analistdir, errors=True, r95=T
 	if Ax==None: 
 		ax.set( title=shortle, xscale='log', yscale='log')
 		ax.legend( loc='lower right')
-		[ fig.savefig( f'Figures_{fig_ext.strip(".")}/' + analistdir + ptitle.replace(' ', '_') + fig_ext , bbox_inches='tight') for fig_ext in ('.png', '.pdf') ]
+		[ fig.savefig( analistdir + f'Figures_{fig_ext.strip(".")}/' + ptitle.replace(' ', '_') + fig_ext , bbox_inches='tight') for fig_ext in ('.png', '.pdf') ]
 		plt.close()
 
 		ratio_histogram( df.R_obs, df.R_sim, run_name, analistdir, histcolor='tab:green', bins=9, xlims=[0.2, 2.5])
@@ -587,7 +589,7 @@ def plot_inc_compare( df, run_name, analistdir, Ax=None, fs=(3,3.1)):
 	
 	if Ax == None:
 		ax.set( title=shortle)
-		[fig.savefig( f'Figures_{fig_ext.strip(".")}/' + analistdir + ptitle.replace(' ', '_') + fig_ext , bbox_inches='tight') for fig_ext in ('.png', '.pdf')]
+		[fig.savefig( analistdir + f'Figures_{fig_ext.strip(".")}/' + ptitle.replace(' ', '_') + fig_ext , bbox_inches='tight') for fig_ext in ('.png', '.pdf')]
 		plt.close()
 	else:
 		return None
@@ -953,19 +955,25 @@ def mass_annuli_calc( v_obs, LI0_d, sma, R_obs, kappa, Ltot, analytic_errors=Fal
 	return Mtot, dF_grid.sum( axis=0), p_I, p_s
 
 
-def main_analysis( targetslist, wle, results_dir, config_name, run_name, analistdir, T_avg=122, r95=True, figures=True):
+def analysis_results_path( meta: RunParams):
+	'''Path of the results table written by main_analysis.'''
+	return meta.analistdir + f'analysis_results_{meta.run_name}-{meta.analistname}.txt'
+
+
+def main_analysis( targetslist, meta: RunParams, T_avg=122, r95=True, figures=True):
 	'''
 	Analyse the bestfit parameters of the whole sample and the derived quantities, comparing them to the simulation truths.   
 	'''
 	print( '\nPerforming MAIN analysis of the sample.')
+	wle, run_name = meta.wle, meta.run_name
 	v_obs = 299792458.0/wle			# [Hz]			# 100 *1e9   obs frequency
 	k_sim = 0.54 if round(wle*1e3)==3 else 0.138	# opTool original opacity for the simulation truths
 	if round(wle*1e3)==1: k_sim = 3.5
 	k_obs = k_sim # kappa_empir( v_obs, beta=1.5)	# 1.5 good for both 3mm and 7mm (not 0.9mm) # for the OBS # [cm2 / g]
 
-	disklist = sorted( glob.glob( results_dir + 'disk*') )
-	print( len(disklist), 'files found in ', results_dir)
-	truths_df = pd.read_csv( truth_path, sep='\t', index_col=0 ) #.loc[OKlist]	# load my simulation truths file
+	disklist = sorted( glob.glob( meta.savedir + 'disk*') )
+	print( len(disklist), 'files found in ', meta.savedir)
+	truths_df = pd.read_csv( loc.truth_path, sep='\t', index_col=0 ) #.loc[OKlist]	# load my simulation truths file
 	paramlist = []; p_I =[]; p_s = []
 
 	for fpath in disklist:
@@ -1034,18 +1042,16 @@ def main_analysis( targetslist, wle, results_dir, config_name, run_name, analist
 	for col in ['R_obs', 'Ri', 'p_idx', 'M_obs_simple', 'M_obs', 'LI0_d', 'LI0_env', 'F_obs', 'Fv_simple', 'i_obs', 'Meo', 'Fv_env']: 
 		res_df[ [col, col+'_lo',col+'_up'] ] = pd.DataFrame( res_df[col].tolist(), index=res_df.index)
 	
-	res_df.to_csv( results_dir + f'analysis_results{run_name.replace(" ","_")}-{analistdir}'[:-1] + '.txt', sep='\t') #, float_format='%.2e')
-	# res_df = pd.read_csv( f'analysis_results{run_name.replace(" ","_")}-{analistdir}'[:-1] + '.txt', sep='\t', index_col='source')	# to load it
+	res_df.to_csv( analysis_results_path(meta), sep='\t') #, float_format='%.2e')
 	
 	if figures:
 		# plot_opacity()
-		#plot_Fv_compare( res_df, v_obs, k_sim, Tavg=T_avg, rdata='sim', run_name=run_name, results_dir=results_dir, analistdir=analistdir )
-		# plot_inc_compare( res_df, run_name, analistdir )
-		#plot_mass_compare( res_df, run_name, T_avg, True, analistdir )
-		plot_mass_compare( res_df, run_name, T_avg, False, results_dir, analistdir, errors=True, logratio=False)
+		plot_inc_compare( res_df, run_name, meta.analistdir )
+		# plot_mass_compare( res_df, meta, T_avg, True )
+		plot_mass_compare( res_df, meta, T_avg, False, errors=True, logratio=False)
 		# plot_mass_env( res_df, run_name, analistdir )
-		theta = alma_resolution( wle=wle, config_name=config_name)
-		# plot_radius_compare( res_df, theta, run_name, analistdir, r95=r95 )
+		theta = alma_resolution( wle=wle, config_name=meta.sc_name)
+		plot_radius_compare( res_df, theta, run_name, meta.analistdir, r95=r95 )
 		# thick_sim_inspo( truths_df, k_sim, T_avg, v_obs, run_name)
 		plt.close() 
 	return res_df
@@ -1087,8 +1093,11 @@ def peak_beam_avg( image, table):
 	return flux_peak, flux_disc, flux_env
 
 
-def plot_SNR( df, run_name, results_dir,simple=False ):
-	ptitle = 'SNR ' + run_name[1:] 
+def plot_SNR( df, run_name, figdir, simple=False ):
+	'''
+	Plot the SNR of the cleaned images across the entire sample in results_dir.
+	'''
+	ptitle = 'SNR' + run_name
 	fig, ax = plt.subplots( figsize=(6,4), constrained_layout=True)
 	if simple:
 		col_list = [ 'SNR_simple', 'bkg noise (Jy/beam)'] 
@@ -1108,28 +1117,25 @@ def plot_SNR( df, run_name, results_dir,simple=False ):
 	ax.grid( True, axis='x', alpha=0.5, linestyle=':')
 	ax.set( title=ptitle)
 	ax.legend()
-	figname = results_dir + f'Figures_{fig_ext.strip(".")}/' + ptitle.replace(' ', '_') + fig_ext
-	[fig.savefig( figname, bbox_inches='tight') for fig_ext in ('.png', '.pdf') ]
+	[fig.savefig( figdir + f'Figures_{fig_ext.strip(".")}/' + ptitle.replace(' ', '_') + fig_ext , bbox_inches='tight') for fig_ext in ('.png', '.pdf') ]
 	# plt.show()
 	plt.close()
 
 
-def assess_SNR( results_dir, config_name, run_name, simple=False):
+def assess_SNR( meta: RunParams, simple=False):
 	'''
 	Evaluate the SNR of the cleaned image across the entire sample in results_dir. 
 	'''
 	import casatools as cto
-	fitslist = sorted( glob.glob( results_dir + 'disk*') )
+	results_dir = meta.savedir
+	fitslist = sorted( glob.glob( meta.savedir + 'disk*') )
 	print( len(fitslist), 'files found')
 	SNRs = []
-	truths_df = pd.read_csv( truth_path, sep='\t', index_col=0 ) #.loc[OKlist]	# load my simulation truths file
+	# truths_df = pd.read_csv( loc.truth_path, sep='\t', index_col=0 ) #.loc[OKlist]	# load my simulation truths file
 
 	for fname in fitslist:
-		# diskID = diskname.strip('disk')		# NN_xx kind
-		# disk_n = int( diskID.strip( '_yzx') )
-		# R_sim = truths_df.loc[ disk_n ]['R_disk']
 		diskname = os.path.basename( fname )	 	# each one in a separate folder
-		img_tab = f'{results_dir}{diskname}/{diskname}.{config_name}.noisy.image'		# cleaned simanalyze image
+		img_tab = f'{meta.savedir}{diskname}/{diskname}.{meta.config_name}.noisy.image'		# cleaned simanalyze image
 		table = cto.table()
 		table.open( img_tab )
 		img = table.getcol('map').squeeze().copy() 
@@ -1145,9 +1151,9 @@ def assess_SNR( results_dir, config_name, run_name, simple=False):
 		table.close()
 
 	df = pd.DataFrame( SNRs, columns=['source', 'SNR_simple', 'SNR_disc', 'SNR_env', 'max peak', 'beam peak', 'bkg noise (Jy/beam)', 'RMS_full']).set_index('source')
-	df.to_csv( results_dir+  f'SNR_dataframe_{run_name}.txt', sep='\t') #, float_format='%.2e')
+	df.to_csv( meta.analistdir +  f'SNR_dataframe_{meta.run_name}.txt', sep='\t') #, float_format='%.2e')
 	print( '\nMedian simple SNR of run: \t', np.nanmedian( df.SNR_simple) )
-	plot_SNR( df, run_name, results_dir, simple=simple)
+	plot_SNR( df, meta.run_name, meta.analistdir, simple=simple)
 
 
 def M_emp_relation( data, a, alpha, beta, gamma):
@@ -1165,11 +1171,11 @@ def M_emp_relation_log( data, La, alpha, beta, gamma):
 	return LM_disk
 
 
-def fit_Mobs( results_dir, run_name, analistdir, logfit=True):
+def fit_Mobs( meta: RunParams, logfit=True):
 	'''
 	Regress the Mobs relation with a simple curve fit. 
 	'''
-	df = pd.read_csv( results_dir + f'analysis_results{run_name.replace(" ","_")}-{analistdir}'[:-1] + '.txt', sep='\t')		# import the results dataframe
+	df = pd.read_csv( analysis_results_path(meta), sep='\t')		# import the results dataframe
 
 	df.drop(df[df['source'] == '29_xz'].index, inplace=True)
 	#df.dropna( inplace=True )
@@ -1192,7 +1198,7 @@ def fit_Mobs( results_dir, run_name, analistdir, logfit=True):
 	print( r'fit:\n a = %.3e, $\alpha $ = %.3f , $\beta $= %.3f, $\gamma $= %.3f ' % tuple(popt) )	#  
 	print( 'Fit 1 sigma errors:', fit_stds ) 
 
-	ptitle = 'M_disk empirical fit' + run_name
+	ptitle = 'M_disk empirical fit' + meta.run_name
 	fig, axs = plt.subplots( 1,3, figsize=(6,3), sharey=True, constrained_layout=True)
 	fig.suptitle( ptitle )
 	xlabs = ['L_tot', 'R_obs', 'F_v']
@@ -1210,7 +1216,7 @@ def fit_Mobs( results_dir, run_name, analistdir, logfit=True):
 		axs[i].set( xlabel=xlabs[i], xscale='log', yscale='log')
 	axs[0].set( ylabel='M_disk')
 	llab = '_log' if logfit else ''
-	[ fig.savefig( results_dir + f'Figures_{fig_ext.strip(".")}/' + ptitle.replace(' ', '_') + llab + fig_ext , bbox_inches='tight') for fig_ext in ('.png', '.pdf') ]
+	[ fig.savefig( meta.analistdir + f'Figures_{fig_ext.strip(".")}/' + ptitle.replace(' ', '_') + llab + fig_ext , bbox_inches='tight') for fig_ext in ('.png', '.pdf') ]
 	plt.show()
 	return popt
 
@@ -1571,60 +1577,58 @@ def collective_residuals_plot( results_dir, run_name, as_margin=2, targetslist=O
 if __name__=='__main__':
 
 	parser = argparse.ArgumentParser()		# parsing the name of the disk file to read
-	parser.add_argument('RT_wavel', type=int, help='obs wavelength (3000 or 7000 [um]) (default: 3000)')
-	parser.add_argument('-config', type=str, default='11.7', help='ALMA antenna configuration (default: 11.7)')
+	parser.add_argument('wle_um', type=int, help='obs wavelength in [um] (default: 3000)')
 	parser.add_argument('-Texp', type=int, default=3600, help='exposure time (default: 3600s)')
-	parser.add_argument('-2c', action='store_true', help='use two-component model (default: False)')
-	parser.add_argument('-fullsamp', action='store_true', help='analyse all OK targets (default: False)')
-	parser.add_argument('-monosrc', action='store_true', help='do NOT use multi-source fit and clip the extra sources (default: False)')
-	parser.add_argument('-compconf', action='store_true', help='add a compact configuration observation to data (default: False)')
+	parser.add_argument('-config', type=str, default='11.7', help='ALMA antenna configuration (default: 11.7)')
+	parser.add_argument('-two_comp', action='store_true', help='use two-component model (default: False)')
+	parser.add_argument('-compact_conf', action='store_true', help='add a compact configuration observation to data (default: False)')
+	parser.add_argument('-monosrc', action='store_true', help='clip the extra sources before mock-obs (default: False)')
+	parser.add_argument('-listname',type=str, default='pretty', choices=LISTS.keys(), help='analyse targets in given list (default: "pretty")')
 	parser.add_argument('-Tavg', type=int, default=122, help='average temperature of disks for flux-mass conversion (default: 122K)')
 	parser.add_argument('-r90', action='store_true', help='use R_90 as obs radius (default: R_95)')
 	# parser.add_argument('-simple_M', action='store_true', help='calc mass with simplest thin case approx (default: False)')
 	args = vars( parser.parse_args() )
 
-	model_comps = '2c' if args['2c'] else '1c'
-	xsrc_flag = 'mono' if args['monosrc'] else 'xsrc'
-	config_name = 'alma.cycle' + args['config']		# main antenna configuration
-	wle = float(args["RT_wavel"]) /1e6		# [m]	assuming wle is exact as names
-	folder_wle = f'{round(wle*1e3)}mm/'
-	cc_dict = { 8.9e-4:1, 3e-3: 4, 7e-3:6 }			# compact configuration for each wavelength, env-oriented
-	cc_name = f'alma.cycle11.{cc_dict[wle]}'	
-	config_list = [config_name, cc_name] if args['compconf']==True else [config_name]
-	config = 'concat' if len( config_list) > 1 else config_name
-	conf_flag = 'CC' if args['compconf'] else 'SC'
-	savedir = savedir_prefix + folder_wle + f'run_{args["Texp"]}s_{model_comps}_{xsrc_flag}_{conf_flag}/' 		# results directory name
+	targetlist = LISTS[ args['listname'] ]
 
-	run_name = f'-{ folder_wle.strip("/") } {args["Texp"]}s {model_comps} {conf_flag}'
-	os.makedirs( savedir + 'Figures_png/', exist_ok=True ) ; os.makedirs( savedir + 'Figures_pdf/', exist_ok=True )
-	if args["fullsamp"]:
-		analist = OKlist
-		analistdir = 'OKlist/'
-		os.makedirs( savedir + 'Figures_png/' + analistdir, exist_ok=True ) ; os.makedirs( savedir + 'Figures_pdf/' + analistdir, exist_ok=True )
-	else:
-		analist = prettylist
-		analistdir = ''
-	#assess_SNR( results_dir=savedir, config_name=config, run_name=run_name, simple=False )
+	meta = RunParams( **args, cc_dict=CC_dict )		# manage the run parameters
 
-	rdf = main_analysis( analist, wle, savedir, config_name, run_name, analistdir, T_avg=args['Tavg'], r95=not(args['r90']), figures=True )
-	#rdf = pd.read_csv( savedir + f'analysis_results{run_name.replace(" ","_")}-{analistdir}'[:-1] + '.txt', sep='\t', index_col='source')
-	#column_plotter( analistdir, conf_flag, model_comps, xsrc_flag, Texps=np.array([300,3600,10800])//1 , y_max=17)
-	#skymodel_ratiosplot( 'disk20_xy', rdf, projections=['xy', 'yz'], margin=25, fs=(5.2,2.4))
+	# model_comps = '2c' if args['2c'] else '1c'
+	# xsrc_flag = 'mono' if args['monosrc'] else 'xsrc'
+	# config_name = 'alma.cycle' + args['config']		# main antenna configuration
+	# wle = float(args["RT_wavel"]) /1e6		# [m]	assuming wle is exact as names
+	# folder_wle = f'{round(wle*1e3)}mm/'
+	# cc_dict = { 8.9e-4:1, 3e-3: 4, 7e-3:6 }			# compact configuration for each wavelength, env-oriented
+	# cc_name = f'alma.cycle11.{cc_dict[wle]}'	
+	# config_list = [config_name, cc_name] if args['compconf']==True else [config_name]
+	# config = 'concat' if len( config_list) > 1 else config_name
+	# conf_flag = 'CC' if args['compconf'] else 'SC'
+	# savedir = savedir_prefix + folder_wle + f'run_{args["Texp"]}s_{model_comps}_{xsrc_flag}_{conf_flag}/' 		# results directory name
 
-	# plot_mass_compare( rdf, run_name, Tavg=args['Tavg'], simple_M=False, analistdir=analistdir, errors=False, logratio=False, fs=(3,3.1))
-	#plot_radius_compare( rdf, 0.00002, run_name, analistdir, False, fs=(12,12))
-	# fit_Mobs( results_dir=savedir, run_name=run_name, analistdir=analistdir, logfit=True)
-	# plot_Mobs_multiwave( analistdir, conf_flag, model_comps, xsrc_flag )
+	# run_name = f'-{ folder_wle.strip("/") } {args["Texp"]}s {model_comps} {conf_flag}'
 
-	# collective_uvplot( wle, results_dir=savedir, run_name=run_suffix, two_comp=args['2c'], config_name=config, logbins=True)
-	# collective_residuals_plot( results_dir=savedir, run_name=run_suffix )
-	# visib_ratios_plot( model='full', quantity='Re', binsize=30e3, max_baseline=1200e3, logbins=False, CC=args['compconf'], targetslist=analist)
-	# alpha_Menv_plot( model='full', quantity='mod' )
-	# plot_sample_props( savedir, run_suffix, analistdir )
 
-	# for mod in ['full','env']:
-	#             for q in ['Re','mod']:
-	#                     visib_ratios_plot( model=mod, quantity=q, binsize=20e3, max_baseline=2e5, targetslist=analist)
-	#                     alpha_Menv_plot( model=mod, quantity=q )
+	assess_SNR( meta, simple=False )
+
+	rdf = main_analysis( targetlist, meta=meta, T_avg=args['Tavg'], r95=not(args['r90']), figures=True )
+	rdf = pd.read_csv( analysis_results_path(meta), sep='\t', index_col='source')
+	column_plotter( analistdir, conf_flag, model_comps, xsrc_flag, Texps=np.array([300,3600,10800])//1 , y_max=17)
+	skymodel_ratiosplot( 'disk20_xy', rdf, projections=['xy', 'yz'], margin=25, fs=(5.2,2.4))
+
+	plot_mass_compare( rdf, meta, Tavg=args['Tavg'], simple_M=False, errors=False, logratio=False, fs=(3,3.1))
+	plot_radius_compare( rdf, 0.00002, meta.run_name, meta.analistdir, False, fs=(12,12))
+	fit_Mobs( meta, logfit=True)
+	plot_Mobs_multiwave( analistdir, conf_flag, model_comps, xsrc_flag )
+
+	collective_uvplot( wle, results_dir=savedir, run_name=run_suffix, two_comp=args['2c'], config_name=config, logbins=True)
+	collective_residuals_plot( results_dir=savedir, run_name=run_suffix )
+	visib_ratios_plot( model='full', quantity='Re', binsize=30e3, max_baseline=1200e3, logbins=False, CC=args['compconf'], targetslist=analist)
+	alpha_Menv_plot( model='full', quantity='mod' )
+	plot_sample_props( savedir, run_suffix, analistdir )
+
+	for mod in ['full','env']:
+				for q in ['Re','mod']:
+						visib_ratios_plot( model=mod, quantity=q, binsize=20e3, max_baseline=2e5, targetslist=analist)
+						alpha_Menv_plot( model=mod, quantity=q )
 
 

@@ -8,7 +8,7 @@ from mcmc_regress import regress_mcmc
 from diskplots import bestfit_plots, triplot
 	
 NOfit_list = [29, 52, 63, 70, 75]
-cc_dict = { 8.9e-4: 1, 3e-3: 4, 7e-3: 6 }			# compact configuration for each wavelength, env-oriented
+CC_dict = { 8.9e-4: 1, 3e-3: 4, 7e-3: 6 }			# compact configuration for each wavelength, env-oriented
 
 
 def main( run_meta: vf.RunParams, NOfit_list=NOfit_list ):
@@ -46,7 +46,7 @@ if __name__=='__main__':
 	parser.add_argument('-monosrc', action='store_true', help='clip the extra sources before mock-obs (default: False)')
 	args = vars( parser.parse_args() )
 
-	meta = vf.RunParams( **args, local=loc, cc_dict=cc_dict )		# manage the run parameters
+	meta = vf.RunParams( **args, cc_dict=CC_dict )		# manage the run parameters
 
 	
 	if args['diskname'] == 'all':				# run all targets sequentially
@@ -64,6 +64,8 @@ if __name__=='__main__':
 		except:
 			diskname = args['diskname']			# if it's like "diskNN_xx"
 			fname = meta.datadir + diskname + f'_{args["wle_um"]}um.fits'
+			if not os.path.isfile( fname ):
+				raise FileNotFoundError( f'\tFile {fname} does not exist ! Perhaps double check target name or location.' )
 
 		meta.set_target( diskname=diskname, fitspath=fname )		# update the diskname and fitspath (skymodel) in the metadata
 		main( run_meta=meta )

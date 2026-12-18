@@ -52,19 +52,18 @@ Run `python diskfit_trigger.py -h` to see the same list from the command line.
 
 ## Configuration
 
-Copy the example below into a file named `local_variables.py` and adjust the paths to your machine. Its settings are imported by all the other scripts.
+Copy the example below into `./data/local_variables.py` and adjust the paths to your machine. Its settings are imported by all the other scripts.
 
 ### example of local_variables.py
 
 ```python
-# LOCAL MAC version for pointing at the right files
 import os
-os.environ["OMP_NUM_THREADS"] = "9" 	# set the number of threads to use for galario
+os.environ["OMP_NUM_THREADS"] = "9" 	# set the desired number of threads to use for galario
 
 data_prefix =    '/Users/gcolumba/PostDoc_Mac/PostProc/simulations/'        # directory with RT sky models in the given band
 savedir_prefix = '/Users/gcolumba/PostDoc_Mac/PostProc/testruns/'           # local
-ptgfile = '/Users/gcolumba/PostDoc_Mac/PostProc/Scripts/DownWithTheThickness/pointing_single1x.ptg.txt'
-truth_path = '/Users/gcolumba/PostDoc_Mac/PostProc/Scripts/DownWithTheThickness/simulation_truths.dat'
+ptgfile = '/Users/gcolumba/PostDoc_Mac/PostProc/Scripts/DownWithTheThickness/data/pointing_single1x.ptg.txt'
+truth_path = '/Users/gcolumba/PostDoc_Mac/PostProc/Scripts/DownWithTheThickness/data/simulation_truths.dat'
 
 Ncpu = None 	    # should detect automatically
 progbar = True      # progress bar 

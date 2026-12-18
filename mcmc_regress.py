@@ -104,7 +104,7 @@ def regress_mcmc( run_meta: vf.RunParams):
 	# execute the MCMC
 	backend_name = run_meta.targetpath + run_meta.diskname + '__sampler'	# to save the chains
 	mcmc_run( galargs=galargs, p0= p0_mc, p_ranges= p_rang_mc, 
-			nsteps=run_meta.nsteps, nwalkers=loc.Nwalkers, nthreads=loc.Ncpu, backend_fname=backend_name, 
+			nsteps=run_meta.nsteps, nwalkers=loc.Nwalkers, nthreads=None, backend_fname=backend_name, 
 			two_comp=run_meta.two_comp, append=False )
 
 	
